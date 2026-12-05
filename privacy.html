@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>fomo Companion — Privacy Policy</title>
+<style>
+  body{margin:0;background:#0b0a14;color:#e9e7f5;font-family:-apple-system,system-ui,sans-serif;line-height:1.6}
+  main{max-width:760px;margin:0 auto;padding:48px 20px}
+  h1{font-size:30px;letter-spacing:-.02em;margin:0 0 6px}
+  h2{font-size:18px;margin:28px 0 8px}
+  p,li{color:#b7b3cc;font-size:15px}
+  .muted{color:#7a7694;font-size:13px}
+  a{color:#9b7cff}
+  code{background:#151322;padding:2px 6px;border-radius:6px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Privacy Policy</h1>
+  <p class="muted">fomo Companion · last updated December 2026</p>
+
+  <p>fomo Companion is a browser extension that shows your fomo portfolio, profit and loss, and session
+  status in a popup. This policy explains what the extension reads and how it is used.</p>
+
+  <h2>What the extension reads</h2>
+  <ul>
+    <li><b>fomo session cookies</b> (<code>fomo.family</code>, <code>privy.fomo.family</code>) — used to
+    load your portfolio from fomo's own API and to keep the popup in sync.</li>
+    <li><b>fomo page storage</b> — the session hint your browser already stores on fomo.family.</li>
+    <li><b>Your fomo profile</b> — handle, equity and PnL, as returned by fomo's API.</li>
+  </ul>
+
+  <h2>How it is used</h2>
+  <p>Data is used only to render the popup and to keep the session healthy across devices. Session
+  metadata may be sent to the extension's sync endpoint over HTTPS so the extension can detect
+  expired sessions. We do not sell data, show ads, or share it with third parties.</p>
+
+  <h2>Storage</h2>
+  <p>The latest profile snapshot and sync time are stored locally in Chrome storage. You can clear them
+  at any time by removing the extension.</p>
+
+  <h2>Permissions</h2>
+  <ul>
+    <li><b>cookies</b> — read the fomo session so the popup can call fomo's API.</li>
+    <li><b>host permissions (fomo.family, *.fomo.family, prod-api.fomo.family)</b> — limit access to fomo only.</li>
+    <li><b>alarms / storage</b> — background refresh and local settings.</li>
+  </ul>
+
+  <h2>Contact</h2>
+  <p>Questions: <a href="mailto:privacy@fomo-companion.app">privacy@fomo-companion.app</a></p>
+
+  <p class="muted">fomo Companion is an independent tool and is not affiliated with fomo Labs Inc.</p>
+</main>
+</body>
+</html>
