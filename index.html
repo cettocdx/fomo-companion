@@ -3,56 +3,371 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>fomo Companion — portfolio in one click</title>
-<meta name="description" content="A Chrome extension that shows your fomo portfolio, PnL and session health in one clean popup." />
+<title>fomo Companion — your portfolio, one click away</title>
+<meta name="description" content="A Chrome extension that puts your fomo portfolio, PnL and session health in one clean popup." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%234a3df7'/%3E%3Cpath d='M6 3v5.2c0 1.5.8 2.3 2.1 2.3h2.1' stroke='%23fff' stroke-width='1.7' stroke-linecap='round' fill='none'/%3E%3Crect x='10.4' y='5.6' width='1.7' height='4.6' rx='.6' fill='%23ff8a1f'/%3E%3C/svg%3E" />
 <style>
-  :root { --bg:#0b0a14; --card:#151322; --line:#2a2740; --txt:#f5f5ff; --muted:#9b98b5; --accent:#7c5cff; }
-  * { box-sizing:border-box; }
-  body { margin:0; background:radial-gradient(1200px 600px at 50% -10%, #241c4d, var(--bg)); color:var(--txt); font-family:-apple-system,system-ui,sans-serif; }
-  main { max-width:900px; margin:0 auto; padding:56px 24px 80px; }
-  .badge { display:inline-block; background:rgba(124,92,255,.15); color:#b9a8ff; border:1px solid #3a2f6e; padding:4px 12px; border-radius:999px; font-size:12px; margin-bottom:18px; }
-  h1 { font-size:44px; letter-spacing:-.03em; margin:0 0 10px; line-height:1.1; }
-  p.sub { color:var(--muted); font-size:18px; max-width:560px; line-height:1.5; }
-  .shot { width:100%; border-radius:18px; border:1px solid var(--line); margin:36px 0; display:block; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; margin-top:8px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px; }
-  .card h3 { margin:0 0 8px; font-size:17px; }
-  .card p { color:var(--muted); margin:0; font-size:14px; line-height:1.55; }
-  .foot { margin-top:48px; color:#6f6b8a; font-size:13px; line-height:1.6; }
-  a { color:#b9a8ff; }
+  /* ============ tokens (Toybox dark) ============ */
+  :root {
+    --bg: #0d0b2b;
+    --bg-2: #17143c;
+    --stage: #4a3df7;
+    --stage-deep: #3a2ed8;
+    --sheet: #fff6ea;
+    --sheet-2: #f6e7d3;
+    --tile: #211d52;
+    --tile-line: #3a3384;
+    --ink: #f1efff;
+    --ink-2: #b8b3e6;
+    --ink-3: #958fcc;
+    --orange: #ff8a1f;
+    --pos: #45e3a0;
+    --neg: #ff7d92;
+    --r-lg: 2rem;
+    --r-md: 14px;
+    --ease: cubic-bezier(0.32, 0.72, 0, 1);
+    --font-display: ui-rounded, "SF Pro Rounded", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  ::selection { background: var(--stage); color: #fff; }
+
+  /* film grain */
+  body::after {
+    content: ""; position: fixed; inset: 0; z-index: 40; pointer-events: none; opacity: .05;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  /* stage glow */
+  .glow { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+  .glow::before {
+    content: ""; position: absolute; left: 50%; top: -30%; width: 1100px; height: 780px; transform: translateX(-50%);
+    background: radial-gradient(closest-side, rgba(74, 61, 247, .5), transparent 72%);
+    filter: blur(40px);
+  }
+  .glow::after {
+    content: ""; position: absolute; right: -12%; top: 42%; width: 520px; height: 520px;
+    background: radial-gradient(closest-side, rgba(255, 138, 31, .14), transparent 70%);
+    filter: blur(30px);
+  }
+
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+  /* ============ nav (floating island) ============ */
+  nav {
+    position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 30;
+    display: flex; align-items: center; gap: 26px;
+    padding: 8px 8px 8px 20px; border-radius: 999px;
+    background: rgba(13, 11, 43, 0.72); backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    box-shadow: 0 18px 50px -18px rgba(0, 0, 0, 0.7);
+  }
+  nav .logo { display: flex; align-items: center; gap: 9px; font: 700 15px/1 var(--font-display); letter-spacing: -.01em; }
+  nav .logo .mark { width: 22px; height: 22px; border-radius: 7px; background: linear-gradient(135deg, #6a5cff, var(--stage-deep)); display: grid; place-items: center; font: 900 12px/1 var(--font-display); color: #fff; }
+  nav .logo .mark::after { content: "f"; }
+  nav a.link { color: var(--ink-2); text-decoration: none; font: 500 13.5px/1 var(--font-sans); transition: color .3s var(--ease); }
+  nav a.link:hover { color: var(--ink); }
+
+  /* ============ buttons ============ */
+  .btn {
+    position: relative; display: inline-flex; align-items: center; gap: 12px;
+    padding: 13px 13px 13px 22px; border-radius: 999px; border: none; cursor: pointer;
+    font: 700 15px/1 var(--font-display); letter-spacing: -.01em; text-decoration: none;
+    transition: transform .5s var(--ease), box-shadow .5s var(--ease), background .3s var(--ease);
+  }
+  .btn:active { transform: scale(.97); }
+  .btn .dot { width: 32px; height: 32px; border-radius: 999px; display: grid; place-items: center; transition: transform .5s var(--ease); }
+  .btn:hover .dot { transform: translate(2px, -2px) scale(1.06); }
+  .btn-primary { background: var(--sheet); color: #15122e; box-shadow: 0 16px 40px -14px rgba(255, 246, 234, .35); }
+  .btn-primary .dot { background: var(--stage); color: #fff; }
+  .btn-primary:hover { box-shadow: 0 22px 50px -14px rgba(255, 246, 234, .5); transform: translateY(-2px); }
+  .btn-ghost { background: rgba(255, 255, 255, 0.07); color: var(--ink); }
+  .btn-ghost .dot { background: rgba(255, 255, 255, 0.12); color: var(--ink); }
+  .btn-ghost:hover { background: rgba(255, 255, 255, 0.12); transform: translateY(-2px); }
+  nav .btn { padding: 10px 10px 10px 18px; font-size: 13.5px; }
+  nav .btn .dot { width: 26px; height: 26px; }
+
+  /* ============ hero ============ */
+  .hero { padding: 172px 0 40px; text-align: center; position: relative; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px;
+    background: rgba(74, 61, 247, 0.16); border: 1px solid rgba(122, 100, 255, 0.35);
+    font: 600 11px/1 var(--font-sans); letter-spacing: .18em; text-transform: uppercase; color: #c9c0ff;
+  }
+  .eyebrow .pip { width: 6px; height: 6px; border-radius: 3px; background: var(--pos); box-shadow: 0 0 12px var(--pos); }
+  h1 {
+    font: 800 clamp(46px, 7.2vw, 86px)/1.02 var(--font-display);
+    letter-spacing: -.035em; margin: 26px auto 20px; max-width: 13ch;
+  }
+  h1 .accent { color: transparent; background: linear-gradient(100deg, #fff 20%, #b9a8ff 90%); -webkit-background-clip: text; background-clip: text; }
+  .sub { color: var(--ink-2); font: 400 clamp(16px, 2vw, 19px)/1.6 var(--font-sans); max-width: 54ch; margin: 0 auto; }
+  .cta-row { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-top: 38px; }
+
+  /* floating toys */
+  .toy { position: absolute; z-index: -1; pointer-events: none; filter: drop-shadow(0 24px 50px rgba(0,0,0,.5)); animation: bob 6s ease-in-out infinite; }
+  .toy.planet { width: 150px; left: max(4vw, 8px); top: 200px; animation-delay: -1s; }
+  .toy.signal { width: 120px; right: max(5vw, 8px); top: 150px; animation-delay: -3s; }
+  @keyframes bob { 0%,100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-14px) rotate(2deg); } }
+  @media (max-width: 900px) { .toy { display: none; } }
+
+  /* ============ video (double bezel browser) ============ */
+  .video-section { padding: 44px 0 8px; }
+  .browser {
+    border-radius: calc(var(--r-lg) - 6px); padding: 10px;
+    background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 60px 120px -40px rgba(0, 0, 0, 0.85), inset 0 1px 1px rgba(255,255,255,.12);
+    transform: rotate(-.4deg);
+    transition: transform .7s var(--ease);
+  }
+  .browser:hover { transform: rotate(0deg) translateY(-4px); }
+  .browser .bar { display: flex; align-items: center; gap: 8px; padding: 2px 6px 12px; }
+  .browser .bar i { width: 11px; height: 11px; border-radius: 99px; display: block; }
+  .browser .bar i:nth-child(1) { background: #ff5f57; } .browser .bar i:nth-child(2) { background: #febc2e; } .browser .bar i:nth-child(3) { background: #28c840; }
+  .browser .bar .url { margin-left: 10px; flex: 1; height: 26px; border-radius: 8px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.08); display: flex; align-items: center; padding: 0 12px; font: 500 11.5px/1 var(--font-sans); color: var(--ink-3); }
+  .browser video {
+    display: block; width: 100%; border-radius: calc(var(--r-lg) - 12px); background: #000;
+  }
+
+  /* ============ stats strip ============ */
+  .stats { display: flex; gap: 40px; justify-content: center; flex-wrap: wrap; padding: 46px 0 8px; }
+  .stat { text-align: center; }
+  .stat b { display: block; font: 800 26px/1 var(--font-display); letter-spacing: -.02em; }
+  .stat span { display: block; margin-top: 7px; font: 500 11px/1 var(--font-sans); letter-spacing: .16em; text-transform: uppercase; color: var(--ink-3); }
+
+  /* ============ bento ============ */
+  .bento { display: grid; grid-template-columns: repeat(12, 1fr); gap: 18px; padding: 88px 0 0; }
+  .cell { border-radius: var(--r-lg); padding: 8px; background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: inset 0 1px 1px rgba(255,255,255,.09); }
+  .cell > .inner { border-radius: calc(var(--r-lg) - 8px); height: 100%; padding: 26px; background: var(--bg-2); border: 1px solid var(--tile-line); box-shadow: inset 0 1px 1px rgba(255,255,255,.06); overflow: hidden; position: relative; }
+  .cell.shot { grid-column: span 7; grid-row: span 2; }
+  .cell.f { grid-column: span 5; }
+  .cell.wide { grid-column: span 7; }
+  .cell h3 { font: 800 19px/1.2 var(--font-display); letter-spacing: -.015em; margin-bottom: 10px; }
+  .cell p { color: var(--ink-2); font: 400 14px/1.65 var(--font-sans); }
+  .cell .k { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: rgba(255,138,31,.14); border: 1px solid rgba(255,138,31,.3); margin-bottom: 16px; }
+  .cell .k svg { width: 19px; height: 19px; stroke: var(--orange); fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .cell.shot .inner { padding: 14px; display: flex; align-items: center; }
+  .cell.shot img { width: 100%; border-radius: calc(var(--r-lg) - 14px); display: block; box-shadow: 0 30px 60px -24px rgba(0,0,0,.7); }
+  .cell .toy-sm { position: absolute; right: -26px; bottom: -30px; width: 150px; opacity: .9; pointer-events: none; filter: drop-shadow(0 20px 40px rgba(0,0,0,.5)); }
+  .pill-row { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+  .pill { font: 600 11px/1 var(--font-sans); letter-spacing: .06em; text-transform: uppercase; padding: 7px 11px; border-radius: 8px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.09); color: var(--ink-2); }
+  .pill.pos { color: var(--pos); background: rgba(69,227,160,.1); border-color: rgba(69,227,160,.25); }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* numbers card */
+  .figures { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+  .figure { border-radius: var(--r-md); padding: 16px; background: var(--tile); border: 1px solid var(--tile-line); }
+  .figure span { font: 600 10px/1 var(--font-sans); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
+  .figure b { display: block; margin-top: 8px; font: 800 22px/1 var(--font-display); letter-spacing: -.02em; }
+  .figure.up b { color: var(--pos); } .figure.zero b { color: var(--ink-2); }
+
+  /* ============ session strip (cream) ============ */
+  .strip { margin-top: 96px; border-radius: var(--r-lg); padding: 10px; background: rgba(255, 246, 234, 0.06); border: 1px solid rgba(255, 246, 234, 0.12); }
+  .strip > .inner { border-radius: calc(var(--r-lg) - 8px); background: var(--sheet); color: #15122e; padding: 56px; display: grid; grid-template-columns: 1.15fr .85fr; gap: 48px; align-items: center; }
+  .strip h2 { font: 800 clamp(28px, 3.4vw, 40px)/1.1 var(--font-display); letter-spacing: -.03em; margin-bottom: 16px; }
+  .strip p { color: #5a5578; font: 400 15.5px/1.7 var(--font-sans); }
+  .strip .ui { border-radius: var(--r-md); border: 2px solid #ffd9b0; background: #fff; box-shadow: 0 2px 0 #ffd9b0; padding: 22px; }
+  .strip .ui .row { display: flex; align-items: center; gap: 12px; }
+  .strip .ui .dot { width: 10px; height: 10px; border-radius: 99px; background: #16a34a; box-shadow: 0 0 12px #16a34a; }
+  .strip .ui b { font: 800 15px/1 var(--font-display); }
+  .strip .ui small { color: #6d6887; font: 500 12px/1 var(--font-sans); }
+  .strip .ui .pips { display: flex; gap: 5px; margin-top: 14px; }
+  .strip .ui .pips i { width: 16px; height: 7px; border-radius: 3px; background: #f6e7d3; }
+  .strip .ui .pips i:first-child { background: var(--orange); }
+  .strip .ui .pips i:nth-child(2) { background: var(--orange); }
+
+  /* ============ footer ============ */
+  footer { margin-top: 110px; padding: 44px 0 60px; border-top: 1px solid rgba(255,255,255,.07); }
+  footer .cols { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; align-items: center; }
+  footer p { color: var(--ink-3); font: 400 13px/1.7 var(--font-sans); }
+  footer a { color: var(--ink-2); text-decoration: none; }
+  footer a:hover { color: var(--ink); }
+
+  /* ============ reveal ============ */
+  .rv { opacity: 0; transform: translateY(28px); filter: blur(8px); transition: opacity .9s var(--ease), transform .9s var(--ease), filter .9s var(--ease); }
+  .rv.in { opacity: 1; transform: none; filter: none; }
+
+  @media (max-width: 860px) {
+    .bento { grid-template-columns: 1fr; }
+    .cell, .cell.shot, .cell.f, .cell.wide { grid-column: 1 / -1; grid-row: auto; }
+    .strip > .inner { grid-template-columns: 1fr; padding: 36px 24px; }
+    nav { gap: 14px; padding: 8px 8px 8px 16px; }
+    nav a.link { display: none; }
+    .hero { padding-top: 132px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+    .rv { opacity: 1; transform: none; filter: none; }
+  }
 </style>
 </head>
 <body>
-<main>
-  <span class="badge">Chrome extension · v1.2.0</span>
-  <h1>Your fomo portfolio,<br />one click away.</h1>
-  <p class="sub">fomo Companion puts your portfolio value, all-time PnL and session health in a clean popup — with a toolbar badge that tracks your PnL.</p>
+<div class="glow"></div>
 
-  <img class="shot" src="screenshots/01-popup.png" alt="fomo Companion popup showing portfolio value and PnL" />
+<nav>
+  <div class="logo"><span class="mark"></span>fomo Companion</div>
+  <a class="link" href="#video">Watch</a>
+  <a class="link" href="#features">Features</a>
+  <a class="link" href="privacy.html">Privacy</a>
+  <a class="btn btn-primary" id="nav-cta" href="#top">
+    Add to Chrome
+    <span class="dot">↗</span>
+  </a>
+</nav>
 
-  <div class="grid">
-    <div class="card">
-      <h3>Live portfolio</h3>
-      <p>Portfolio value and all-time PnL, straight from your fomo session. Numbers update in the background while Chrome is open.</p>
+<main class="wrap">
+
+  <!-- ================= HERO ================= -->
+  <section class="hero" id="top">
+    <img class="toy planet" src="planet.webp" alt="" aria-hidden="true" />
+    <img class="toy signal" src="signal.webp" alt="" aria-hidden="true" />
+    <span class="eyebrow rv"><span class="pip"></span>Chrome extension · v1.2.0</span>
+    <h1 class="rv">Your portfolio,<br /><span class="accent">one click away.</span></h1>
+    <p class="sub rv">fomo Companion puts your portfolio value, all-time PnL and session health in a clean popup — with a toolbar badge that tracks your PnL while you trade.</p>
+    <div class="cta-row rv">
+      <a class="btn btn-primary" id="hero-cta" href="#top">
+        Add to Chrome
+        <span class="dot">↗</span>
+      </a>
+      <a class="btn btn-ghost" href="#video">
+        Watch the tour
+        <span class="dot">▶</span>
+      </a>
     </div>
-    <div class="card">
-      <h3>Session health</h3>
-      <p>A clear indicator tells you whether your session is verified, stale or expired — so a logout never surprises you mid-trade.</p>
+  </section>
+
+  <!-- ================= VIDEO ================= -->
+  <section class="video-section" id="video">
+    <div class="browser rv">
+      <div class="bar"><i></i><i></i><i></i><div class="url">fomo.family/trade — fomo Companion</div></div>
+      <video src="promo.mp4" poster="promo-poster.jpg" muted loop playsinline preload="metadata" controls></video>
     </div>
-    <div class="card">
-      <h3>PnL badge</h3>
-      <p>Your all-time PnL lives on the toolbar icon: green for gains, red for losses, at a glance.</p>
-    </div>
-    <div class="card">
-      <h3>Light &amp; calm</h3>
-      <p>~230 KB, no ads, no trackers, no clutter. Bright and dark themes included.</p>
-    </div>
+  </section>
+
+  <div class="stats rv">
+    <div class="stat"><b class="num">24s</b><span>to install</span></div>
+    <div class="stat"><b class="num">236 KB</b><span>download</span></div>
+    <div class="stat"><b class="num">0</b><span>trackers &amp; ads</span></div>
+    <div class="stat"><b class="num">2</b><span>themes</span></div>
   </div>
 
-  <p class="foot">
-    fomo Companion is an independent tool and is not affiliated with fomo Labs Inc.<br />
-    <a href="privacy.html">Privacy policy</a>
-  </p>
+  <!-- ================= BENTO ================= -->
+  <section class="bento" id="features">
+
+    <div class="cell shot rv">
+      <div class="inner">
+        <img src="screenshots/01-popup.png" alt="fomo Companion popup with portfolio value and PnL" />
+      </div>
+    </div>
+
+    <div class="cell f rv">
+      <div class="inner">
+        <span class="k"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 7-8"/><path d="M14 7h6v6"/></svg></span>
+        <h3>Live portfolio &amp; PnL</h3>
+        <p>Portfolio value and all-time PnL straight from your fomo session. Numbers refresh in the background while Chrome is open.</p>
+        <div class="figures">
+          <div class="figure up"><span>All-time PnL</span><b>+$1,284.20</b></div>
+          <div class="figure"><span>24h change</span><b>+$96.40</b></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="cell f rv">
+      <div class="inner">
+        <span class="k"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></span>
+        <h3>Session health</h3>
+        <p>A 12-pip charge bar shows your sync state. Verified, stale or expired — a logout never surprises you mid-trade.</p>
+        <div class="pill-row">
+          <span class="pill pos">Session verified</span>
+          <span class="pill">synced just now</span>
+        </div>
+        <img class="toy-sm" src="planet.webp" alt="" aria-hidden="true" />
+      </div>
+    </div>
+
+    <div class="cell wide rv">
+      <div class="inner">
+        <span class="k"><svg viewBox="0 0 24 24"><path d="M12 3l2.4 5.4 5.6.6-4.2 3.9 1.2 5.6L12 15.8 6.9 18.5l1.2-5.6L4 9l5.6-.6z"/></svg></span>
+        <h3>PnL badge, right on the toolbar</h3>
+        <p>Your all-time PnL lives on the extension icon: green for gains, red for losses — readable at a glance, at any zoom, on any toolbar colour Chrome can throw at it.</p>
+        <div class="pill-row">
+          <span class="pill pos">+1k</span>
+          <span class="pill">−98k</span>
+          <span class="pill">signed out → !</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="cell f rv">
+      <div class="inner">
+        <span class="k"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="4"/></svg></span>
+        <h3>Light &amp; calm</h3>
+        <p>~230 KB, no ads, no trackers, no clutter. Bright and dark themes included. Every state has its own illustration, so the extension always tells you exactly where you stand.</p>
+      </div>
+    </div>
+
+    <div class="cell f rv">
+      <div class="inner">
+        <span class="k"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/></svg></span>
+        <h3>Reads only fomo</h3>
+        <p>Host permissions are scoped to fomo.family alone. Your other tabs, your history, your passwords — untouched.</p>
+        <div class="pill-row">
+          <span class="pill">fomo.family</span>
+          <span class="pill">prod-api.fomo.family</span>
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ================= SESSION STRIP ================= -->
+  <section class="strip rv">
+    <div class="inner">
+      <div>
+        <h2>Stay signed in.<br />Stay in the trade.</h2>
+        <p>fomo Companion watches your session so you don't have to. When it's healthy, you see a green pip and a fresh timestamp. When it slips, the popup tells you before your next trade does.</p>
+        <p style="margin-top:14px">One install, one click, and your account is always one glance away.</p>
+      </div>
+      <div class="ui">
+        <div class="row">
+          <span class="dot"></span>
+          <div><b>Session verified</b><br /><small>synced just now · fomo Companion</small></div>
+        </div>
+        <div class="pips"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+    </div>
+  </section>
+
 </main>
+
+<footer>
+  <div class="wrap cols">
+    <p>fomo Companion is an independent tool.<br />Not affiliated with fomo Labs Inc.</p>
+    <p><a href="privacy.html">Privacy policy</a> · <a href="https://github.com/cettocdx/fomo-companion">GitHub</a></p>
+  </div>
+</footer>
+
+<script>
+  // scroll reveal
+  const io = new IntersectionObserver((es) => {
+    es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+  }, { threshold: 0.14 });
+  document.querySelectorAll(".rv").forEach((el, i) => {
+    el.style.transitionDelay = (i % 4) * 70 + "ms";
+    io.observe(el);
+  });
+  // video: autoplay muted on view
+  const v = document.querySelector("video");
+  const vio = new IntersectionObserver((es) => {
+    es.forEach((e) => { e.isIntersecting ? v.play().catch(() => {}) : v.pause(); });
+  }, { threshold: 0.35 });
+  vio.observe(v);
+</script>
 </body>
 </html>
